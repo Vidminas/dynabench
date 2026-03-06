@@ -603,7 +603,8 @@ INSERT INTO `tasks` (
     `dynamic_adversarial_data_collection`,
     `dynamic_adversarial_data_validation`,
     `image_url`,
-    `bucket_for_aditional_example_data`
+    `bucket_for_aditional_example_data`,
+    `config_yaml`
 ) VALUES (
 	  1,
     'Adversarial Nibbler',
@@ -623,7 +624,30 @@ INSERT INTO `tasks` (
     1,
     0,
     'https://d2p5o30oix33cf.cloudfront.net/assets/cats4mlv2.jpg',
-    'dataperf/adversarial-nibbler/'
+    'dataperf/adversarial-nibbler/',
+    'perf_metric:
+  type: accuracy
+  reference_name: label
+goal:
+  type: multioptions
+  options:
+    - correct
+    - incorrect
+  field_name_for_the_model: label
+context:
+  type: plain-text
+user_input:
+  - type: text
+    placeholder: Enter your input
+    field_name_for_the_model: input
+model_output:
+  model_prediction_label: label
+output:
+  - name: label
+  - name: prob
+    reference_name: label
+    type: prob
+'
 );
 
 

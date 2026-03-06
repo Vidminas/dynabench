@@ -11,7 +11,7 @@ from typing import Union
 
 import boto3
 import yaml
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
 from app.domain.services.base.score import ScoreService
 from app.domain.services.builder_and_evaluation.eval_utils.instance_property import (
@@ -135,6 +135,11 @@ class TaskService:
     def get_order_metrics_by_task_id(self, task_id: int):
         task_info = self.get_task_info_by_task_id(task_id).__dict__
         task_configuration = yaml.load(task_info.get("config_yaml"), yaml.SafeLoader)
+        if not task_configuration:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No config file found for task {task_id}",
+            )
 
         if isinstance(task_configuration["perf_metric"], list):
             perf_metric_type = task_configuration.get("perf_metric", [])
@@ -180,11 +185,32 @@ class TaskService:
         task_and_round_info = self.task_repository.get_task_with_round_info_by_task_id(
             task_id
         )
+        if not task_and_round_info or not task_and_round_info["Task"]:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Task {task_id} not found",
+            )
+
         task = task_and_round_info["Task"].__dict__
-        task["round"] = task_and_round_info["Round"].__dict__
-        task["challenge_type_name"] = task_and_round_info["ChallengesTypes"].__dict__[
-            "name"
-        ]
+        round_info = task_and_round_info["Round"]
+        challenge_type_info = task_and_round_info["ChallengesTypes"]
+
+        if not round_info:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=(
+                    f"Current round {task.get('cur_round')} for task {task_id} not found"
+                ),
+            )
+
+        if not challenge_type_info:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Challenge type {task.get('challenge_type')} for task {task_id} not found",
+            )
+
+        task["round"] = round_info.__dict__
+        task["challenge_type_name"] = challenge_type_info.__dict__["name"]
         return task
 
     def get_task_id_by_task_code(self, task_code: str):
@@ -194,6 +220,11 @@ class TaskService:
     def get_perf_metric_field_name_by_task_id(self, task_id: int):
         task_info = self.get_task_info_by_task_id(task_id).__dict__
         task_configuration = yaml.load(task_info.get("config_yaml"), yaml.SafeLoader)
+        if not task_configuration:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No config file found for task {task_id}",
+            )
         if isinstance(task_configuration["perf_metric"], list):
             principal_metric = task_configuration.get("perf_metric", [])[0]
             perf_metric_type = principal_metric["type"]
@@ -218,6 +249,11 @@ class TaskService:
         ordered_scoring_datasets = self.get_order_scoring_datasets_by_task_id(task_id)
         task_info = self.get_task_info_by_task_id(task_id).__dict__
         task_configuration = yaml.load(task_info.get("config_yaml"), yaml.SafeLoader)
+        if not task_configuration:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No config file found for task {task_id}",
+            )
         perf_metric_info = task_configuration.get("perf_metric", {})
         filtered_by = None
         if filtered:
@@ -343,7 +379,9 @@ class TaskService:
     def download_logs(self, task_id: str):
         filename = os.getenv(f"REMOTE_LOG_PATH_{task_id}")
         if not os.path.exists(filename):
-            raise HTTPException(status_code=404, detail="File not found")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="File not found"
+            )
         return filename
 
     def get_config_file_by_task_id(self, task_id: int):
@@ -351,13 +389,18 @@ class TaskService:
 
     def get_random_provider_and_model_info(self, task_id: int, user_id: int):
         yaml_file = self.task_repository.get_config_file_by_task_id(task_id)[0]
+        if not yaml_file:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No config file found for task {task_id}",
+            )
         yaml_file = yaml.safe_load(yaml_file)
         providers = yaml_file["context"]["generative_context"]["artifacts"].get(
             "providers", None
         )
-        provider = random.choice(list(providers))
         if providers is None:
             return {"model": "", "provider": None}
+        provider = random.choice(list(providers))
 
         is_unique = yaml_file["context"]["generative_context"].get("is_unique", False)
         if is_unique:
@@ -382,6 +425,11 @@ class TaskService:
 
     def get_task_consent(self, task_id: int):
         yaml_file = self.task_repository.get_config_file_by_task_id(task_id)[0]
+        if not yaml_file:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No config file found for task {task_id}",
+            )
         yaml_file = yaml.safe_load(yaml_file)
         consent_URI = yaml_file["context"]["generative_context"]["artifacts"].get(
             "consent_uri", None

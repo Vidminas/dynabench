@@ -10,7 +10,7 @@ import time
 
 import boto3
 import yaml
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 from worker.tasks import generate_images
 
 from app.domain.services.base.historical_data import HistoricalDataService
@@ -319,6 +319,11 @@ class ContextService:
     def get_contexts_from_s3(self, artifacts: dict):
         artifacts = artifacts["artifacts"]
         task_code = self.task_service.get_task_code_by_task_id(artifacts["task_id"])[0]
+        if not task_code:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No task code found for task {artifacts['task_id']}",
+            )
         file_name = f"Top_{artifacts['country']}-{artifacts['language']}_Concepts.json"
         key = f"{task_code}/{file_name}"
         obj = self.s3.get_object(Bucket=self.dataperf_bucket, Key=key)
@@ -329,6 +334,11 @@ class ContextService:
         self, file, task_id, language, country, description, category, concept
     ):
         task_code = self.task_service.get_task_code_by_task_id(task_id)[0]
+        if not task_code:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No task code found for task {task_id}",
+            )
         random_id = random.randint(0, 100000)
         file_name = f"{description}-{random_id}.jpeg"
         key = f"{task_code}/{country}/{language}/{category}/{concept}/{file_name}"

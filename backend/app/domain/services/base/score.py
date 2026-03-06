@@ -10,7 +10,7 @@ import boto3
 import numpy as np
 import pandas as pd
 import yaml
-from fastapi import HTTPException
+from fastapi import HTTPException, status
 
 from app.domain.helpers.email import EmailHelper
 from app.domain.services.base.dataset import DatasetService
@@ -362,8 +362,23 @@ class ScoreService:
         return converted_data
 
     def get_maximum_principal_score_by_task(self, task_id: int) -> float:
-        yaml_file = self.task_repository.get_config_file_by_task_id(task_id)[0]
-        yaml_file = yaml.safe_load(yaml_file)
+        config_yaml = self.task_repository.get_config_file_by_task_id(task_id)
+        yaml_file_raw = config_yaml[0] if config_yaml else None
+
+        if not yaml_file_raw:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Task {task_id} is missing required config_yaml configuration file",
+            )
+
+        try:
+            yaml_file = yaml.safe_load(str(yaml_file_raw)) or {}
+        except yaml.YAMLError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Task {task_id} has invalid config_yaml: {exc}",
+            ) from exc
+
         perf_metric = yaml_file.get("perf_metric", {})
         if isinstance(perf_metric, list):
             evaluation = yaml_file.get("evaluation", None)
@@ -402,7 +417,13 @@ class ScoreService:
     def read_users_score_csv(self, task_id: int, round_id: int):
         s3_bucket = self.task_repository.get_s3_bucket_by_task_id(task_id)[0]
         task_code = self.task_repository.get_task_code_by_task_id(task_id)[0]
+        if not s3_bucket or not task_code:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No S3 bucket configured for task {task_id}",
+            )
         final_file = f"./app/resources/predictions/{task_code}_users_scores.csv"
+        os.makedirs(os.path.dirname(final_file), exist_ok=True)
         self.s3.download_file(
             s3_bucket,
             f"{task_code}/users_scores.csv",
@@ -416,6 +437,7 @@ class ScoreService:
         csv_file = csv_file[
             ["username"] + [col for col in csv_file.columns if col != "username"]
         ]
+        rounds = []
         if "round" in csv_file.columns:
             rounds = csv_file["round"].unique()
             if round_id:
@@ -432,7 +454,13 @@ class ScoreService:
     def read_leaderboard_metadata(self, task_id: int, round_id: int):
         s3_bucket = self.task_repository.get_s3_bucket_by_task_id(task_id)[0]
         task_code = self.task_repository.get_task_code_by_task_id(task_id)[0]
+        if not s3_bucket or not task_code:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No S3 bucket configured for task {task_id}",
+            )
         final_file = f"./app/resources/predictions/{task_code}_leaderboard_metadata.csv"
+        os.makedirs(os.path.dirname(final_file), exist_ok=True)
         self.s3.download_file(
             s3_bucket,
             f"{task_code}/leaderboard_metadata.csv",

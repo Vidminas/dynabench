@@ -5,6 +5,7 @@
 import datetime
 
 import yaml
+from fastapi import HTTPException, status
 
 from app.infrastructure.repositories.round import RoundRepository
 from app.infrastructure.repositories.rounduserexampleinfo import (
@@ -76,9 +77,19 @@ class RoundUserExampleInfoService:
         if not amounts_examples_created_today:
             amounts_examples_created_today = 0
         task_id = self.round_repository.get_task_id_by_round_id(round_id)[0]
+        if not task_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No task found for round {round_id}",
+            )
         max_amount_examples_on_a_day = (
             self.task_repository.get_max_amount_examples_on_a_day(task_id)[0]
         )
+        if max_amount_examples_on_a_day is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No daily example limit configured for task {task_id}",
+            )
         return amounts_examples_created_today < max_amount_examples_on_a_day
 
     def get_counter_examples_submitted(self, round_id: int, user_id: int):

@@ -13,6 +13,7 @@ import boto3
 import pytz
 import requests
 import yaml
+from fastapi import HTTPException, status
 from fastapi.encoders import jsonable_encoder
 from pydantic import Json
 
@@ -339,6 +340,11 @@ class ExampleService:
         examples_data = json.dumps(examples_data_list, cls=CustomJSONEncoder)
         s3_bucket = self.task_repository.get_s3_bucket_by_task_id(task_id)[0]
         task_code = self.task_repository.get_task_code_by_task_id(task_id)[0]
+        if not s3_bucket or not task_code:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"No S3 bucket configured for task {task_id}",
+            )
         est_timezone = pytz.timezone("US/Eastern")
         current_date = datetime.datetime.now(est_timezone).strftime("%Y-%m-%d")
         print("current_date", current_date)

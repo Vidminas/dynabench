@@ -35,32 +35,61 @@ const TaskPage = () => {
   const [openTab, setOpenTab] = React.useState(1);
   const [taskInstructions, setTaskInstructions] = useState<any>();
   const [loading, setLoading] = useState(true);
-  const { get, post, response } = useFetch();
+  const { get, response } = useFetch();
   const { taskCode } = useParams<{ taskCode: string }>();
   const userContext = useContext(UserContext);
   const { user } = userContext;
 
   const getTask = useCallback(
     async (taskCode: string) => {
-      const taskId = await get(`/task/get_task_id_by_task_code/${taskCode}`);
-      const [taskData, maxScore, amountOfModels, taskInstructions] =
-        await Promise.all([
-          await get(`/task/get_task_with_round_info_by_task_id/${taskId}`),
-          await get(`/score/get_maximun_principal_score_by_task/${taskId}`),
-          await get(`/model_public/get_amount_of_models_by_task/${taskId}`),
-          await get(`/task/get_task_instructions/${taskId}`),
-        ]);
-      if (response.ok) {
+      try {
+        setLoading(true);
+        const taskId = await get(`/task/get_task_id_by_task_code/${taskCode}`);
+        if (!taskId) {
+          history.push("/PageNotFound");
+          return;
+        }
+
+        const taskData = await get(
+          `/task/get_task_with_round_info_by_task_id/${taskId}`
+        );
+        if (!taskData || !taskData.round) {
+          history.push("/PageNotFound");
+          return;
+        }
+
+        const maxScore = await get(
+          `/score/get_maximun_principal_score_by_task/${taskId}`
+        );
+        if (!maxScore || typeof maxScore.perf !== "number") {
+          history.push("/PageNotFound");
+          return;
+        }
+
+        const amountOfModels = await get(
+          `/model_public/get_amount_of_models_by_task/${taskId}`
+        );
+        if (amountOfModels === undefined || amountOfModels === null) {
+          history.push("/PageNotFound");
+          return;
+        }
+
+        const taskInstructions = await get(`/task/get_task_instructions/${taskId}`);
+        if (taskInstructions === undefined || taskInstructions === null) {
+          history.push("/PageNotFound");
+          return;
+        }
+
         setTask(taskData);
         setMaxScore(maxScore.perf);
         setAmountOfModels(amountOfModels);
         setTaskInstructions(taskInstructions);
         setLoading(false);
-      } else {
+      } catch (e) {
         history.push("/PageNotFound");
       }
     },
-    [taskCode]
+    [get, history]
   );
 
   const checkAdminOrOwner = useCallback(async () => {
@@ -98,7 +127,7 @@ const TaskPage = () => {
 
   return (
     <div>
-      {!loading && task ? (
+      {!loading && task?.round ? (
         <>
           <div className="container ">
             <div className="mt-4 border border-gray-200 rounded-lg">
@@ -153,7 +182,8 @@ const TaskPage = () => {
                         setOpenTab={setOpenTab}
                       />
                     )}
-                    {Object.entries(taskInstructions).length !== 0 && (
+                    {taskInstructions &&
+                      Object.entries(taskInstructions).length !== 0 && (
                       <TabOption
                         optionTab={[45, 60].includes(task.id) ? 1 : 2}
                         tabName={t("tasks:Overview")}
