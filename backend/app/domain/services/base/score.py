@@ -34,14 +34,30 @@ class ScoreService:
         self.round_repository = RoundRepository()
         self.model_repository = ModelRepository()
         self.user_repository = UserRepository()
-        self.session = boto3.Session(
-            aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-            aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-            region_name=os.getenv("AWS_REGION"),
-        )
-        self.s3 = self.session.client("s3")
+        self._session = None
+        self._s3 = None
         self.email_sender = os.getenv("MAIL_LOGIN")
         self.email_helper = EmailHelper()
+
+    @property
+    def session(self):
+        """Lazy-load boto3 session only when needed."""
+        if self._session is None:
+            self._session = boto3.Session(
+                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+                region_name=os.getenv("AWS_REGION"),
+            )
+            self._s3 = self._session.client("s3")
+        return self._session
+
+    @property
+    def s3(self):
+        """Lazy-load S3 client only when needed."""
+        if self._s3 is None:
+            # Access session property to initialize both
+            _ = self.session
+        return self._s3
 
     def get_scores_by_dataset_and_model_id(
         self,
@@ -457,7 +473,7 @@ class ScoreService:
 
                 new_score = {
                     "perf": metadata_json["main_metric"],
-                    "pretty_perf": f"{100*metadata_json['main_metric']:.2f}%",
+                    "pretty_perf": f"{100 * metadata_json['main_metric']:.2f}%",
                     "mid": model_id,
                     "r_realid": round_info.id,
                     "did": datasets[0]["id"],

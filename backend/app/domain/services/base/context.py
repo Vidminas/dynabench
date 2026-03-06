@@ -38,13 +38,9 @@ class ContextService:
         self.round_repository = RoundRepository()
         self.historical_data_service = HistoricalDataService()
         self.task_service = TaskService()
-        self.session = boto3.Session(
-            aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-            aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-            region_name=os.getenv("AWS_REGION"),
-        )
-        self.s3 = self.session.client("s3")
-        self.dataperf_bucket = os.getenv("AWS_S3_DATAPERF_BUCKET")
+        self._session = None
+        self._s3 = None
+        self._dataperf_bucket = None
         self.llm_providers = [
             HuggingFaceProvider(),
             OpenAIProvider(),
@@ -55,6 +51,33 @@ class ContextService:
             ReplicateProvider(),
             HuggingFaceAPIProvider(),
         ]
+
+    @property
+    def session(self):
+        """Lazy-load boto3 session only when needed."""
+        if self._session is None:
+            self._session = boto3.Session(
+                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+                region_name=os.getenv("AWS_REGION"),
+            )
+            self._s3 = self._session.client("s3")
+            self._dataperf_bucket = os.getenv("AWS_S3_DATAPERF_BUCKET")
+        return self._session
+
+    @property
+    def s3(self):
+        """Lazy-load S3 client only when needed."""
+        if self._s3 is None:
+            _ = self.session
+        return self._s3
+
+    @property
+    def dataperf_bucket(self):
+        """Lazy-load S3 bucket name only when needed."""
+        if self._dataperf_bucket is None:
+            _ = self.session
+        return self._dataperf_bucket
 
     def increment_counter_total_samples_and_update_date(self, context_id: int) -> None:
         self.context_repository.increment_counter_total_samples_and_update_date(

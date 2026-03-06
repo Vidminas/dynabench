@@ -25,17 +25,56 @@ from app.domain.services.builder_and_evaluation.eval_utils.input_formatter impor
 
 class Evaluation:
     def __init__(self):
-        self.session = boto3.Session(
-            aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-            aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-            region_name=os.getenv("AWS_REGION"),
-        )
-        self.s3 = self.session.client("s3")
-        self.sqs = self.session.client("sqs")
-        self.cloud_watch = self.session.client("cloudwatch")
-        self.s3_bucket = os.getenv("AWS_S3_BUCKET")
+        self._session = None
+        self._s3 = None
+        self._sqs = None
+        self._cloud_watch = None
+        self._s3_bucket = None
         self.builder_service = BuilderService()
         self.centralized_host = os.getenv("CENTRALIZED_URL")
+
+    @property
+    def session(self):
+        """Lazy-load boto3 session only when needed."""
+        if self._session is None:
+            self._session = boto3.Session(
+                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+                region_name=os.getenv("AWS_REGION"),
+            )
+            self._s3 = self._session.client("s3")
+            self._sqs = self._session.client("sqs")
+            self._cloud_watch = self._session.client("cloudwatch")
+            self._s3_bucket = os.getenv("AWS_S3_BUCKET")
+        return self._session
+
+    @property
+    def s3(self):
+        """Lazy-load S3 client only when needed."""
+        if self._s3 is None:
+            _ = self.session
+        return self._s3
+
+    @property
+    def sqs(self):
+        """Lazy-load SQS client only when needed."""
+        if self._sqs is None:
+            _ = self.session
+        return self._sqs
+
+    @property
+    def cloud_watch(self):
+        """Lazy-load CloudWatch client only when needed."""
+        if self._cloud_watch is None:
+            _ = self.session
+        return self._cloud_watch
+
+    @property
+    def s3_bucket(self):
+        """Lazy-load S3 bucket name only when needed."""
+        if self._s3_bucket is None:
+            _ = self.session
+        return self._s3_bucket
 
     def require_fields_task(self, folder_name: str):
         input_location = f"./app/models/{folder_name}/app/domain/schemas/model.py"

@@ -48,12 +48,27 @@ class TaskService:
         self.validation_repository = ValidationRepository()
         self.historical_task_repository = HistoricalDataRepository()
         self.task_user_permission_repository = TaskUserPermissionRepository()
-        self.session = boto3.Session(
-            aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-            aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-            region_name=os.getenv("AWS_REGION"),
-        )
-        self.s3 = self.session.client("s3")
+        self._session = None
+        self._s3 = None
+
+    @property
+    def session(self):
+        """Lazy-load boto3 session only when needed."""
+        if self._session is None:
+            self._session = boto3.Session(
+                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+                region_name=os.getenv("AWS_REGION"),
+            )
+            self._s3 = self._session.client("s3")
+        return self._session
+
+    @property
+    def s3(self):
+        """Lazy-load S3 client only when needed."""
+        if self._s3 is None:
+            _ = self.session
+        return self._s3
 
     def get_task_code_by_task_id(self, task_id: int):
         return self.task_repository.get_task_code_by_task_id(task_id)

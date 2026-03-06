@@ -25,7 +25,14 @@ class DatasetService:
         self.dataset_repository = DatasetRepository()
         self.score_repository = ScoreRepository()
         self.task_repository = TaskRepository()
-        self.s3_helpers = S3Helpers()
+        self._s3_helpers = None
+
+    @property
+    def s3_helpers(self):
+        """Lazy-load S3Helpers only when needed."""
+        if self._s3_helpers is None:
+            self._s3_helpers = S3Helpers()
+        return self._s3_helpers
 
     def get_dataset_name_by_id(self, dataset_id: int):
         return self.dataset_repository.get_dataset_name_by_id(dataset_id)

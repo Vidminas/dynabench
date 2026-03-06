@@ -59,15 +59,9 @@ class ModelService:
         self.example_service = ExampleService()
         self.evaluation_service = EvaluationService()
         self.round_user_example_service = RoundUserExampleInfoService()
-        self.session = boto3.Session(
-            aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-            aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-            region_name=os.getenv("AWS_REGION"),
-        )
-        self.s3 = self.session.client(
-            "s3", config=boto3.session.Config(signature_version="s3v4")
-        )
-        self.s3_bucket = os.getenv("AWS_S3_BUCKET")
+        self._session = None
+        self._s3 = None
+        self._s3_bucket = None
         self.email_helper = EmailHelper()
         self.providers = {
             "openai": OpenAIProvider(),
@@ -85,6 +79,35 @@ class ModelService:
             "openrouter_youth": OpenRouterProvider(task_id=67),
         }
         self.email_sender = os.getenv("MAIL_LOGIN")
+
+    @property
+    def session(self):
+        """Lazy-load boto3 session only when needed."""
+        if self._session is None:
+            self._session = boto3.Session(
+                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
+                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
+                region_name=os.getenv("AWS_REGION"),
+            )
+            self._s3 = self._session.client(
+                "s3", config=boto3.session.Config(signature_version="s3v4")
+            )
+            self._s3_bucket = os.getenv("AWS_S3_BUCKET")
+        return self._session
+
+    @property
+    def s3(self):
+        """Lazy-load S3 client only when needed."""
+        if self._s3 is None:
+            _ = self.session
+        return self._s3
+
+    @property
+    def s3_bucket(self):
+        """Lazy-load S3 bucket name only when needed."""
+        if self._s3_bucket is None:
+            _ = self.session
+        return self._s3_bucket
 
     def get_model_in_the_loop(self, task_id: str) -> str:
         model_in_the_loop_info = self.model_repository.get_model_in_the_loop(task_id)
