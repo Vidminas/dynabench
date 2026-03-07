@@ -2,6 +2,8 @@
 # This source code is licensed under the MIT license found in the
 # LICENSE file in the root directory of this source tree.
 
+from fastapi import HTTPException, status
+
 from app.infrastructure.repositories.example import ExampleRepository
 from app.infrastructure.repositories.model import ModelRepository
 from app.infrastructure.repositories.taskuserpermission import (
@@ -77,8 +79,16 @@ class UserService:
 
     def get_user_basics_by_id(self, user_id: int):
         admin = self.user_repository.get_is_admin(user_id)
-        user_email = self.user_repository.get_user_email(user_id)[0]
-        username = self.user_repository.get_user_name_by_id(user_id)[0]
+        user_email_row = self.user_repository.get_user_email(user_id)
+        username_row = self.user_repository.get_user_name_by_id(user_id)
+        if not user_email_row or not username_row:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"User {user_id} not found",
+            )
+
+        user_email = user_email_row[0]
+        username = username_row[0]
         task_permissions = (
             self.task_user_permissions_repository.get_task_permissions_by_user_id(
                 user_id

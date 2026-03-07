@@ -194,8 +194,13 @@ class TaskService(AWSSessionMixin):
         return task
 
     def get_task_id_by_task_code(self, task_code: str):
-        print("task_code", task_code)
-        return self.task_repository.get_task_id_by_task_code(task_code).id
+        task_id_row = self.task_repository.get_task_id_by_task_code(task_code)
+        if not task_id_row:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Task with code '{task_code}' not found",
+            )
+        return task_id_row.id
 
     def get_perf_metric_field_name_by_task_id(self, task_id: int):
         task_info = self.get_task_info_by_task_id(task_id).__dict__
