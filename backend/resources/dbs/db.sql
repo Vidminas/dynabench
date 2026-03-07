@@ -261,7 +261,8 @@ CREATE TABLE `badges` (
 CREATE TABLE `categories` (
   `id` int NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `categories_name_unique` (`name`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=latin1;
 
 --
@@ -272,7 +273,9 @@ CREATE TABLE `challenges_types` (
   `id` int NOT NULL,
   `name` varchar(255) NOT NULL,
   `url` varchar(255) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `challenges_types_name_unique` (`name`),
+  UNIQUE KEY `challenges_types_url_unique` (`url`)
 ) ENGINE=InnoDB DEFAULT CHARSET=latin1;
 
 
@@ -490,9 +493,9 @@ CREATE TABLE `scores` (
 --
 
 CREATE TABLE `task_categories` (
-  `id_task` int DEFAULT NULL,
-  `id_category` int DEFAULT NULL,
-  KEY `id_task` (`id_task`),
+  `id_task` int NOT NULL,
+  `id_category` int NOT NULL,
+  PRIMARY KEY (`id_task`,`id_category`),
   KEY `id_category` (`id_category`),
   CONSTRAINT `task_categories_ibfk_1` FOREIGN KEY (`id_task`) REFERENCES `tasks` (`id`),
   CONSTRAINT `task_categories_ibfk_2` FOREIGN KEY (`id_category`) REFERENCES `categories` (`id`)
