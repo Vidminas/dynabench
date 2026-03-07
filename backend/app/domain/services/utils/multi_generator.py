@@ -3,6 +3,7 @@
 # LICENSE file in the root directory of this source tree.
 
 import asyncio
+import logging
 import random
 from multiprocessing import Pool
 
@@ -26,6 +27,9 @@ from app.domain.services.utils.llm import (
     OpenRouterProvider,
     ReplicateProvider,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 class LLMGenerator:
@@ -84,6 +88,9 @@ class LLMGenerator:
                     final_results.append(result)
 
         if len(final_results) == 0:
+            logger.error(
+                f"All LLM providers returned empty or None results for prompt: {prompt[:200]!r}"
+            )
             return [
                 {
                     "text": "No models are available right now",

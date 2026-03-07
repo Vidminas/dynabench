@@ -4,6 +4,7 @@
 
 import asyncio
 import json
+import logging
 import os
 from abc import ABC, abstractmethod
 
@@ -19,12 +20,19 @@ from openai import OpenAI
 from app.domain.services.base.task import TaskService
 
 
+logger = logging.getLogger(__name__)
+
+
 def async_timeout(seconds, default_return=None):
     def decorator(func):
         async def wrapper(*args, **kwargs):
             try:
                 result = await asyncio.wait_for(func(*args, **kwargs), timeout=seconds)
             except asyncio.TimeoutError:
+                provider = args[0].provider_name() if args else "unknown"
+                logger.error(
+                    f"[{provider}] Timeout after {seconds}s in {func.__qualname__}"
+                )
                 result = default_return
             return result
 
@@ -109,7 +117,9 @@ class OpenAIProvider(LLMProvider):
                 "artifacts": model,
             }
         except Exception as e:
-            print(e)
+            logger.error(
+                f"[{provider}] Failed to generate text with model {model_name}: {e}"
+            )
             return None
 
     async def conversational_generation(
@@ -211,7 +221,9 @@ class AnthropicProvider(LLMProvider):
                 "artifacts": model,
             }
         except Exception as e:
-            print(e)
+            logger.error(
+                f"[{provider}] Failed to generate text with model {model[provider]['model_name']}: {e}"
+            )
             return None
 
     async def conversational_generation(
@@ -306,7 +318,9 @@ class CohereProvider(LLMProvider):
                 "artifacts": model,
             }
         except Exception as e:
-            print(e)
+            logger.error(
+                f"[{provider}] Failed to generate text with model {model_name}: {e}"
+            )
             return None
 
     async def conversational_generation(
@@ -389,7 +403,9 @@ class AlephAlphaProvider(LLMProvider):
                 "artifacts": model,
             }
         except Exception as e:
-            print(e)
+            logger.error(
+                f"[{provider}] Failed to generate text with model {model_name}: {e}"
+            )
             return None
 
     async def conversational_generation(
@@ -461,7 +477,9 @@ class GoogleProvider(LLMProvider):
                 "artifacts": model,
             }
         except Exception as e:
-            print(e)
+            logger.error(
+                f"[{provider}] Failed to generate text with model {model_name}: {e}"
+            )
             return None
 
     async def conversational_generation(
@@ -535,7 +553,9 @@ class ReplicateProvider(LLMProvider):
                 "artifacts": model,
             }
         except Exception as e:
-            print(e)
+            logger.error(
+                f"[{provider}] Failed to generate text with model {model_name}: {e}"
+            )
             return None
 
     def conversational_generation(
@@ -639,6 +659,7 @@ class HuggingFaceAPIProvider(LLMProvider):
         #     response = await client.post(endpoint, data=data, headers=self.headers)
         #     answer = response.json()
 
+        answer = None
         intents = 0
         while intents < 3:
             async with ClientSession() as session:
@@ -658,6 +679,10 @@ class HuggingFaceAPIProvider(LLMProvider):
                 await asyncio.sleep(5)
                 intents += 1
                 continue
+        logger.error(
+            f"[{provider}] Failed to generate text with model {model_name} after 3 retries;"
+            f" last response (status {response.status}): {answer}"
+        )
         return None
 
     async def conversational_generation(
@@ -794,6 +819,7 @@ class OpenRouterProvider(LLMProvider):
                     "content": f"{head_template} {prompt} {foot_template}",
                 }
             ]
+        response_data = None
         try:
             async with ClientSession() as session:
                 async with session.post(
@@ -815,7 +841,9 @@ class OpenRouterProvider(LLMProvider):
                 "artifacts": model,
             }
         except Exception as e:
-            print(e)
+            logger.error(
+                f"[{provider}] Failed to generate text with model {model_name}: {e}; response: {response_data}"
+            )
             return None
 
     async def conversational_generation(
