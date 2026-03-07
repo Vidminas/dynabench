@@ -33,34 +33,6 @@ load_dotenv()
 
 app = FastAPI()
 
-origins = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "https://www.dynabench.org",
-    "https://dynabench.org",
-    "https://front-dev.dynabench.org",
-    # "postman://app",
-]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=[
-        "Accept",
-        "Accept-Language",
-        "Content-Language",
-        "Content-Type",
-        "Authorization",
-        "Cookie",
-        "Set-Cookie",
-        "Access-Control-Allow-Headers",
-        "Access-Control-Allow-Credentials",
-        "Access-Control-Allow-Origin",
-    ],
-)
-
 
 @app.get("/")
 def read_root():
@@ -112,3 +84,32 @@ app.include_router(
     historical_data.router, prefix="/historical_data", tags=["historical_data"]
 )
 app.include_router(round.router, prefix="/round", tags=["round"])
+
+# Wrap the fully-configured app so CORSMiddleware sits outside FastAPI's own
+# ServerErrorMiddleware. This ensures CORS headers are present on all responses,
+# including unhandled 500 errors. Must be done after all routes are registered.
+app = CORSMiddleware(
+    app,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "https://www.dynabench.org",
+        "https://dynabench.org",
+        "https://front-dev.dynabench.org",
+        # "postman://app",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=[
+        "Accept",
+        "Accept-Language",
+        "Content-Language",
+        "Content-Type",
+        "Authorization",
+        "Cookie",
+        "Set-Cookie",
+        "Access-Control-Allow-Headers",
+        "Access-Control-Allow-Credentials",
+        "Access-Control-Allow-Origin",
+    ],
+)
