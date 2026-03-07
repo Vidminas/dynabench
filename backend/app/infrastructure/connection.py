@@ -10,7 +10,7 @@ import os
 
 from dotenv import load_dotenv
 from sqlalchemy import MetaData, create_engine
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import scoped_session, sessionmaker
 
 from app.infrastructure.utils.singleton import Singleton
 
@@ -34,13 +34,13 @@ class Connection(metaclass=Singleton):
             CONNECTION_URI, echo=False, pool_pre_ping=True, pool_size=6, pool_recycle=60
         )
         self.metadata = MetaData()
-
-    def refresh_session(self):
-        self.session = self.Session()
-
-    def close_session(self):
-        self.session.close()
+        self._session = scoped_session(
+            sessionmaker(bind=self.engine, expire_on_commit=True)
+        )
 
     @property
     def session(self):
-        return sessionmaker(bind=self.engine, expire_on_commit=True)()
+        return self._session()
+
+    def remove_session(self):
+        self._session.remove()

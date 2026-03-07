@@ -27,11 +27,21 @@ from app.api.endpoints.base import (
 )
 from app.api.endpoints.builder_and_evaluation import evaluation
 from app.api.middleware.authentication import validate_access_token
+from app.infrastructure.connection import Connection
 
 
 load_dotenv()
 
 app = FastAPI()
+
+
+@app.middleware("http")
+async def close_db_session(request, call_next):
+    try:
+        response = await call_next(request)
+        return response
+    finally:
+        Connection().remove_session()
 
 
 @app.get("/")
