@@ -6,10 +6,8 @@ import base64
 import datetime
 import io
 import json
-import os
 import zipfile
 
-import boto3
 import pytz
 import requests
 import yaml
@@ -17,6 +15,7 @@ from fastapi import HTTPException, status
 from fastapi.encoders import jsonable_encoder
 from pydantic import Json
 
+from app.domain.helpers.aws_helpers import AWSSessionMixin
 from app.domain.helpers.transform_data_objects import CustomJSONEncoder
 from app.domain.services.base.context import ContextService
 from app.domain.services.base.round import RoundService
@@ -29,8 +28,9 @@ from app.infrastructure.repositories.historical_data import HistoricalDataReposi
 from app.infrastructure.repositories.task import TaskRepository
 
 
-class ExampleService:
+class ExampleService(AWSSessionMixin):
     def __init__(self):
+        super().__init__()
         self.example_repository = ExampleRepository()
         self.context_service = ContextService()
         self.task_service = TaskService()
@@ -40,27 +40,6 @@ class ExampleService:
         self.round_user_example_info = RoundUserExampleInfoService()
         self.user_service = UserService()
         self.validation_service = ValidationService()
-        self._session = None
-        self._s3 = None
-
-    @property
-    def session(self):
-        """Lazy-load boto3 session only when needed."""
-        if self._session is None:
-            self._session = boto3.Session(
-                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-                region_name=os.getenv("AWS_REGION"),
-            )
-            self._s3 = self._session.client("s3")
-        return self._session
-
-    @property
-    def s3(self):
-        """Lazy-load S3 client only when needed."""
-        if self._s3 is None:
-            _ = self.session
-        return self._s3
 
     def create_example(
         self,

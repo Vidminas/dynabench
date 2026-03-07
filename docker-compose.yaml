@@ -68,5 +68,24 @@ services:
     env_file:
       - ./frontends/web/.env
 
+  # LocalStack — local AWS S3 emulator (only started with --profile localstack)
+  localstack:
+    image: localstack/localstack
+    container_name: dynabench-localstack
+    ports:
+      - "4566:4566"
+    environment:
+      - SERVICES=s3,ec2,iam,ecs,lambda,apigateway,ecr,sqs,cloudwatch
+    volumes:
+      - localstack-data:/var/lib/localstack
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    profiles:
+      - localstack
+
 volumes:
   dynabench-mysql:
+  localstack-data:

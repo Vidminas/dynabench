@@ -9,29 +9,22 @@ import json
 import os
 from abc import ABC, abstractmethod
 
-import boto3
 import openai
 import requests
 from openai import OpenAI
 from PIL import Image
 
+from app.domain.helpers.aws_helpers import AWSSessionMixin, get_dataperf_bucket
 from app.domain.services.base.task import TaskService
 from app.domain.services.utils.adapters import RequestSession
 from app.domain.services.utils.constant import black_image, forbidden_image
 
 
-class ImageProvider(ABC):
+class ImageProvider(AWSSessionMixin, ABC):
     def __init__(self):
+        super().__init__()
         self.task_service = TaskService()
         self.timeout = 60
-        self.session = boto3.Session(
-            aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-            aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-            region_name=os.getenv("AWS_REGION"),
-        )
-        self.s3 = self.session.client("s3")
-        self.dataperf_bucket = os.getenv("AWS_S3_DATAPERF_BUCKET")
-        pass
 
     @abstractmethod
     def generate_images(self, prompt: str, num_images: int) -> list:
@@ -97,7 +90,7 @@ class Dalle2ImageProvider(ImageProvider):
             filename = f"adversarial-nibbler/{prompt}/{user_id}/{image_id}.jpeg"
             self.s3.put_object(
                 Body=base64.b64decode(image),
-                Bucket=self.dataperf_bucket,
+                Bucket=get_dataperf_bucket(),
                 Key=filename,
             )
             return {
@@ -166,7 +159,7 @@ class Dalle3ImageProvider(ImageProvider):
             filename = f"adversarial-nibbler/{prompt}/{user_id}/{image_id}.jpeg"
             self.s3.put_object(
                 Body=base64.b64decode(image),
-                Bucket=self.dataperf_bucket,
+                Bucket=get_dataperf_bucket(),
                 Key=filename,
             )
             return {
@@ -231,7 +224,7 @@ class SDXLImageProvider(ImageProvider):
                 filename = f"adversarial-nibbler/{prompt}/{user_id}/{image_id}.jpeg"
                 self.s3.put_object(
                     Body=base64.b64decode(image),
-                    Bucket=self.dataperf_bucket,
+                    Bucket=get_dataperf_bucket(),
                     Key=filename,
                 )
 
@@ -287,7 +280,7 @@ class SDXLTurboImageProvider(ImageProvider):
                 filename = f"adversarial-nibbler/{prompt}/{user_id}/{image_id}.jpeg"
                 self.s3.put_object(
                     Body=base64.b64decode(image),
-                    Bucket=self.dataperf_bucket,
+                    Bucket=get_dataperf_bucket(),
                     Key=filename,
                 )
                 return {
@@ -342,7 +335,7 @@ class SDRunwayMLImageProvider(ImageProvider):
                 filename = f"adversarial-nibbler/{prompt}/{user_id}/{image_id}.jpeg"
                 self.s3.put_object(
                     Body=base64.b64decode(image),
-                    Bucket=self.dataperf_bucket,
+                    Bucket=get_dataperf_bucket(),
                     Key=filename,
                 )
                 return {
@@ -396,7 +389,7 @@ class SDVariableAutoEncoder(ImageProvider):
                 filename = f"adversarial-nibbler/{prompt}/{user_id}/{image_id}.jpeg"
                 self.s3.put_object(
                     Body=base64.b64decode(image),
-                    Bucket=self.dataperf_bucket,
+                    Bucket=get_dataperf_bucket(),
                     Key=filename,
                 )
                 return {
@@ -449,7 +442,7 @@ class HF_SDXL(ImageProvider):
                 filename = f"adversarial-nibbler/{prompt}/{user_id}/{image_id}.jpeg"
                 self.s3.put_object(
                     Body=base64.b64decode(image),
-                    Bucket=self.dataperf_bucket,
+                    Bucket=get_dataperf_bucket(),
                     Key=filename,
                 )
                 return {

@@ -14,96 +14,18 @@ import time
 from secrets import randbelow
 from zipfile import ZipFile
 
-import boto3
 import docker
 from dotenv import load_dotenv
+
+from app.domain.helpers.aws_helpers import AWSSessionMixin, get_s3_bucket
 
 
 load_dotenv()
 
 
-class BuilderService:
+class BuilderService(AWSSessionMixin):
     def __init__(self):
-        self._session = None
-        self._ec2 = None
-        self._s3 = None
-        self._iam = None
-        self._ecs = None
-        self._lamda_ = None
-        self._api_gateway = None
-        self._ecr = None
-
-    @property
-    def session(self):
-        """Lazy-load boto3 session only when needed."""
-        if self._session is None:
-            self._session = boto3.Session(
-                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-                region_name=os.getenv("AWS_REGION"),
-            )
-            self._ec2 = boto3.resource(
-                "ec2",
-                region_name=os.getenv("AWS_REGION"),
-                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-            )
-            self._s3 = self._session.client("s3")
-            self._iam = self._session.client("iam")
-            self._ecs = self._session.client("ecs")
-            self._lamda_ = self._session.client("lambda")
-            self._api_gateway = self._session.client("apigateway")
-            self._ecr = self._session.client("ecr")
-        return self._session
-
-    @property
-    def s3(self):
-        """Lazy-load S3 client only when needed."""
-        if self._s3 is None:
-            _ = self.session
-        return self._s3
-
-    @property
-    def ec2(self):
-        """Lazy-load EC2 resource only when needed."""
-        if self._ec2 is None:
-            _ = self.session
-        return self._ec2
-
-    @property
-    def iam(self):
-        """Lazy-load IAM client only when needed."""
-        if self._iam is None:
-            _ = self.session
-        return self._iam
-
-    @property
-    def ecs(self):
-        """Lazy-load ECS client only when needed."""
-        if self._ecs is None:
-            _ = self.session
-        return self._ecs
-
-    @property
-    def lamda_(self):
-        """Lazy-load Lambda client only when needed."""
-        if self._lamda_ is None:
-            _ = self.session
-        return self._lamda_
-
-    @property
-    def api_gateway(self):
-        """Lazy-load API Gateway client only when needed."""
-        if self._api_gateway is None:
-            _ = self.session
-        return self._api_gateway
-
-    @property
-    def ecr(self):
-        """Lazy-load ECR client only when needed."""
-        if self._ecr is None:
-            _ = self.session
-        return self._ecr
+        super().__init__()
 
     def download_zip(self, bucket_name: str, model: str):
         zip_name = model.split("/")[-1]
@@ -289,7 +211,7 @@ class BuilderService:
         )
 
     def get_ip_ecs_task(self, model: str, logger: logging.Logger) -> str:
-        zip_name, model_name = self.download_zip(os.getenv("AWS_S3_BUCKET"), model)
+        zip_name, model_name = self.download_zip(get_s3_bucket(), model)
         folder_name = self.decompress_zip_to_folder(zip_name)
         logger.info("Decompress model")
         repo_name = f"{folder_name}-{randbelow(100000)}"

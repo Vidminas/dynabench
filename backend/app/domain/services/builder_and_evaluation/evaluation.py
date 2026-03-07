@@ -16,13 +16,13 @@ import shutil
 import sys
 import time
 
-import boto3
 import jsonlines
 import numpy as np
 import requests
 import yaml
 from cloudwatch import cloudwatch
 
+from app.domain.helpers.aws_helpers import AWSSessionMixin, get_s3_bucket
 from app.domain.helpers.email import EmailHelper
 from app.domain.services.builder_and_evaluation.builder import BuilderService
 from app.domain.services.builder_and_evaluation.eval_utils.evaluator import (
@@ -43,12 +43,9 @@ from app.infrastructure.repositories.task import TaskRepository
 from app.infrastructure.repositories.user import UserRepository
 
 
-class EvaluationService:
+class EvaluationService(AWSSessionMixin):
     def __init__(self):
-        self._session = None
-        self._s3 = None
-        self._cloud_watch = None
-        self._s3_bucket = None
+        super().__init__()
         self.cc_contact = os.getenv("MAIL_LOGIN")
         self.builder = BuilderService()
         self.task_repository = TaskRepository()
@@ -60,41 +57,6 @@ class EvaluationService:
         self.email_helper = EmailHelper()
         self.logger = logging.getLogger("logger")
         self.logger.setLevel(logging.INFO)
-
-    @property
-    def session(self):
-        """Lazy-load boto3 session only when needed."""
-        if self._session is None:
-            self._session = boto3.Session(
-                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-                region_name=os.getenv("AWS_REGION"),
-            )
-            self._s3 = self._session.client("s3")
-            self._cloud_watch = self._session.client("cloudwatch")
-            self._s3_bucket = os.getenv("AWS_S3_BUCKET")
-        return self._session
-
-    @property
-    def s3(self):
-        """Lazy-load S3 client only when needed."""
-        if self._s3 is None:
-            _ = self.session
-        return self._s3
-
-    @property
-    def cloud_watch(self):
-        """Lazy-load CloudWatch client only when needed."""
-        if self._cloud_watch is None:
-            _ = self.session
-        return self._cloud_watch
-
-    @property
-    def s3_bucket(self):
-        """Lazy-load S3 bucket name only when needed."""
-        if self._s3_bucket is None:
-            _ = self.session
-        return self._s3_bucket
 
     def require_fields_task(self, folder_name: str):
         input_location = f"./app/models/{folder_name}/app/domain/schemas/model.py"
@@ -158,7 +120,7 @@ class EvaluationService:
         )
         print("base_dataset_name", base_dataset_name)
         self.s3.download_file(
-            self.s3_bucket,
+            get_s3_bucket(),
             base_dataset_name,
             "./app/models/{}/datasets/{}.jsonl".format(
                 folder_name, scoring_dataset["dataset"]
@@ -283,7 +245,7 @@ class EvaluationService:
         name_prediction = predictions.split("/")[-1]
         self.s3.upload_file(
             predictions,
-            self.s3_bucket,
+            get_s3_bucket(),
             f"predictions/{task_code}/{model_id}/{name_prediction}",
         )
         dict_dataset_type["dataset"] = "./app/models/{}/datasets/{}".format(
@@ -369,7 +331,7 @@ class EvaluationService:
         jsonl_scoring_datasets = self.get_scoring_datasets(task_id)
         scoring_datasets = self.downloads_scoring_datasets(
             jsonl_scoring_datasets,
-            self.s3_bucket,
+            get_s3_bucket(),
             task_code,
             delta_metrics_task,
             model_s3_zip,
@@ -567,7 +529,7 @@ class EvaluationService:
                 jsonl_not_scoring_datasets = self.get_not_scoring_datasets(tasks.id)
                 not_scoring_datasets = self.downloads_not_scoring_datasets(
                     jsonl_not_scoring_datasets,
-                    self.s3_bucket,
+                    get_s3_bucket(),
                     tasks.task_code,
                     model_s3_zip,
                 )
@@ -786,7 +748,7 @@ class EvaluationService:
             downstream_dataset["dataset"]
         )
         self.s3.download_file(
-            self.s3_bucket,
+            get_s3_bucket(),
             base_dataset_name,
             filename,
         )
@@ -796,7 +758,7 @@ class EvaluationService:
         filename = f"app/resources/predictions/{predictions}.jsonl"
         base_prediction_name = f"predictions/{task_code}/{predictions}.jsonl"
         self.s3.download_file(
-            self.s3_bucket,
+            get_s3_bucket(),
             base_prediction_name,
             filename,
         )

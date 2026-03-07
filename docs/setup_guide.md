@@ -37,21 +37,58 @@ cp backend/.env.example backend/.env
 cp frontends/web/.env.example frontends/web/.env
 ```
 
-**2. Build and start all services:**
+**2. Configure S3 storage in `backend/.env`:**
 
+Dynabench uses S3 for file storage (datasets, uploaded models, generated images, etc.). Choose one option:
+
+- **Local development (LocalStack)** — no AWS account required:
+  ```ini
+  AWS_ENDPOINT_URL=http://localstack:4566
+  AWS_ACCESS_KEY_ID=test
+  AWS_SECRET_ACCESS_KEY=test
+  AWS_REGION=eu-west-2
+  AWS_S3_BUCKET=dynabench
+  AWS_S3_DATAPERF_BUCKET=dynabench-dataperf
+  ```
+
+- **Production (real AWS)** — leave `AWS_ENDPOINT_URL` unset and fill in your credentials:
+  ```ini
+  AWS_ACCESS_KEY_ID=<your key id>
+  AWS_SECRET_ACCESS_KEY=<your secret key>
+  AWS_REGION=<your region, e.g. eu-west-2>
+  AWS_S3_BUCKET=<your bucket name>
+  AWS_S3_DATAPERF_BUCKET=<your dataperf bucket name>
+  ```
+
+**3. Build and start all services:**
+
+For LocalStack (local S3):
 ```bash
-docker-compose up --build
-# or to run in background: docker-compose up -d --build
+docker compose --profile localstack up --build
+# or in background: docker compose --profile localstack up -d --build
+```
+
+For real AWS (or without S3):
+```bash
+docker compose up --build
+# or in background: docker compose up -d --build
 ```
 
 Note: You may see a few connection errors in the backend logs initially if they try connecting to the database before it is ready - this is normal, they will automatically restart and connect once MySQL is ready.
 
-**3. Seed the database** (first time only):
+**4. Seed the database** (first time only):
 
 Wait for MySQL to be ready (watch the logs for "ready for connections"), then in another terminal:
 
 ```bash
 docker exec -i dynabench-mysql mysql -u dynabench -pdynabench dynabench < backend/resources/dbs/db.sql
+```
+
+**5. Create S3 buckets** (first time only, LocalStack only):
+
+```bash
+docker exec dynabench-localstack awslocal s3 mb s3://dynabench
+docker exec dynabench-localstack awslocal s3 mb s3://dynabench-dataperf
 ```
 
 ### What's Running
@@ -61,36 +98,41 @@ You should now have:
 - **Legacy API** (dev mode): `http://localhost:8081`
 - **Modern Backend**: `http://localhost:8000` (Swagger UI at `/docs`)
 - **Frontend**: `http://localhost:3000`
+- **LocalStack** (if started with `--profile localstack`): `http://localhost:4566`
 
 ### Useful Commands
 
 **View logs:**
 ```bash
-docker-compose logs -f                 # All services
-docker-compose logs -f api             # Legacy Bottle backend
-docker-compose logs -f backend         # Modern FastAPI backend
-docker-compose logs -f frontend        # Frontend
-docker-compose logs -f mysql           # Database
+docker compose logs -f                 # All services
+docker compose logs -f api             # Legacy Bottle backend
+docker compose logs -f backend         # Modern FastAPI backend
+docker compose logs -f frontend        # Frontend
+docker compose logs -f mysql           # Database
+docker compose logs -f localstack      # LocalStack (if running)
 ```
 
 **Stop services:**
 ```bash
-docker-compose down
+docker compose down                             # Without LocalStack
+docker compose --profile localstack down        # With LocalStack
 ```
 
 **Stop and remove volumes (clean slate):**
 ```bash
-docker-compose down -v
+docker compose down -v                          # Without LocalStack
+docker compose --profile localstack down -v     # With LocalStack
 ```
 
 **Rebuild after code changes:**
 ```bash
-docker-compose up --build
+docker compose up --build                             # Without LocalStack
+docker compose --profile localstack up --build        # With LocalStack
 ```
 
 **Restart a specific service:**
 ```bash
-docker-compose restart api
+docker compose restart backend
 ```
 
 ### Sanity Checks
@@ -98,6 +140,7 @@ docker-compose restart api
 - Legacy API: open `http://localhost:8081/` in a browser
 - Modern Backend: open `http://localhost:8000/docs` in a browser
 - Frontend: open `http://localhost:3000` in a browser
+- S3 (LocalStack): `docker exec dynabench-localstack awslocal s3 ls`
 
 ---
 
@@ -155,7 +198,31 @@ cp backend/.env.example backend/.env
 
 The example files use `DB_HOST=host.docker.internal` which allows Docker containers to connect to the MySQL container on the host. On Linux, if you encounter connection issues, edit the `.env` files and change `host.docker.internal` to `172.17.0.1`, or use `--add-host=host.docker.internal:host-gateway` when running containers.
 
-### 4) Build and run the backends using Docker
+**Configure S3 in `backend/.env`** — see step 2 in the [Docker Compose section](#setup-steps) above for the full options (LocalStack or real AWS).
+
+### 4) Start LocalStack for local S3 (optional)
+
+Skip this step if you are using real AWS credentials.
+
+```bash
+docker volume create localstack-data
+
+docker run -d --name dynabench-localstack \
+  -p 4566:4566 \
+  -e SERVICES=s3,ec2,iam,ecs,lambda,apigateway,ecr,sqs,cloudwatch \
+  -v localstack-data:/var/lib/localstack \
+  localstack/localstack
+```
+
+Create the required buckets (first time only):
+```bash
+docker exec dynabench-localstack awslocal s3 mb s3://dynabench
+docker exec dynabench-localstack awslocal s3 mb s3://dynabench-dataperf
+```
+
+When using LocalStack with individual containers, set `AWS_ENDPOINT_URL=http://host.docker.internal:4566` in `backend/.env` so the backend container can reach LocalStack on the host.
+
+### 5) Build and run the backends using Docker
 
 **Build the legacy API (Bottle):**
 
@@ -193,7 +260,7 @@ docker run -d --name dynabench-backend \
 
 This serves the modern API at `http://localhost:8000`. Swagger UI: `http://localhost:8000/docs`.
 
-### 5) Setup the frontend
+### 6) Setup the frontend
 
 **Create `.env` file:**
 
@@ -230,18 +297,19 @@ docker logs -f dynabench-mysql       # MySQL
 docker logs -f dynabench-api         # Legacy API
 docker logs -f dynabench-backend     # Modern backend
 docker logs -f dynabench-frontend    # Frontend
+docker logs -f dynabench-localstack  # LocalStack (if running)
 ```
 
 **Stop containers:**
 
 ```bash
-docker stop dynabench-mysql dynabench-api dynabench-backend dynabench-frontend
+docker stop dynabench-mysql dynabench-api dynabench-backend dynabench-frontend dynabench-localstack
 ```
 
 **Remove containers:**
 
 ```bash
-docker rm dynabench-mysql dynabench-api dynabench-backend dynabench-frontend
+docker rm dynabench-mysql dynabench-api dynabench-backend dynabench-frontend dynabench-localstack
 ```
 
 **Rebuild after .env changes:**
@@ -257,7 +325,7 @@ cd api && docker build -t dynabench-api . && cd ..
 cd backend && docker build -t dynabench-backend . && cd ..
 cd frontends/web && docker build -t dynabench-frontend . && cd ../..
 
-# Run containers again (see commands above in sections 4 and 5)
+# Run containers again (see commands above in sections 5 and 6)
 ```
 
 ---
@@ -267,6 +335,7 @@ cd frontends/web && docker build -t dynabench-frontend . && cd ../..
 - Legacy API (dev mode): open `https://localhost:8081/` in a browser
 - Modern Backend: open `http://localhost:8000/` in a browser (Swagger UI at `/docs`)
 - Frontend: open `http://localhost:3000` in a browser
+- S3 (LocalStack): `docker exec dynabench-localstack awslocal s3 ls`
 
 ### That's it
 You now have:
@@ -289,6 +358,7 @@ If you prefer to run the components locally without Docker:
   - **Note:** Python 3.14+ is not yet supported due to dependency compatibility issues (Pydantic V1)
 - **MySQL 8.4** - See [database setup guide](database.md)
 - **Node.js 18 and npm** - Install via [nvm](https://github.com/nvm-sh/nvm#installing-and-updating) (recommended)
+- **Docker Desktop** (for LocalStack) - Follow the [official installation guide](https://docs.docker.com/get-docker/)
 
 ### Create `.env` files for local setup
 
@@ -305,6 +375,29 @@ DB_HOST=127.0.0.1
 ```
 
 (The `.env.example` files default to `host.docker.internal` for Docker setup)
+
+**Configure S3 in `backend/.env`** — see step 2 in the [Docker Compose section](#setup-steps) above for the full options. When running LocalStack locally (not inside Docker), use `http://localhost:4566` as the endpoint URL:
+
+```ini
+AWS_ENDPOINT_URL=http://localhost:4566
+```
+
+### Start LocalStack for local S3 (optional)
+
+Skip this step if you are using real AWS credentials.
+
+```bash
+docker run -d --name dynabench-localstack \
+  -p 4566:4566 \
+  -e SERVICES=s3,ec2,iam,ecs,lambda,apigateway,ecr,sqs,cloudwatch \
+  localstack/localstack
+```
+
+Create the required buckets (first time only):
+```bash
+docker exec dynabench-localstack awslocal s3 mb s3://dynabench
+docker exec dynabench-localstack awslocal s3 mb s3://dynabench-dataperf
+```
 
 ### Run the legacy API backend (Bottle) with uv
 
@@ -377,3 +470,4 @@ The frontend runs at `https://localhost:3000`. It is configured to talk to the l
 - Legacy API (dev mode): open `https://localhost:8081/` in a browser
 - Modern Backend: open `http://localhost:8000/docs` in a browser
 - Frontend: open `https://localhost:3000` in a browser
+- S3 (LocalStack): `docker exec dynabench-localstack awslocal s3 ls`

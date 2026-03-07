@@ -9,13 +9,13 @@ import secrets
 import time
 from typing import List
 
-import boto3
 import boto3.session
 import requests
 import yaml
 from fastapi import HTTPException, UploadFile
 from pydantic import Json
 
+from app.domain.helpers.aws_helpers import AWSSessionMixin, get_s3_bucket
 from app.domain.helpers.email import EmailHelper
 from app.domain.helpers.task.model_evaluation_metrics.model_evaluation_metric import (
     ModelEvaluationStrategy,
@@ -48,8 +48,17 @@ from app.infrastructure.repositories.task import TaskRepository
 from app.infrastructure.repositories.user import UserRepository
 
 
-class ModelService:
+class ModelService(AWSSessionMixin):
+    @property
+    def s3(self):
+        if self._s3 is None:
+            self._s3 = self.get_aws_client(
+                "s3", config=boto3.session.Config(signature_version="s3v4")
+            )
+        return self._s3
+
     def __init__(self):
+        super().__init__()
         self.model_repository = ModelRepository()
         self.task_repository = TaskRepository()
         self.user_repository = UserRepository()
@@ -59,9 +68,6 @@ class ModelService:
         self.example_service = ExampleService()
         self.evaluation_service = EvaluationService()
         self.round_user_example_service = RoundUserExampleInfoService()
-        self._session = None
-        self._s3 = None
-        self._s3_bucket = None
         self.email_helper = EmailHelper()
         self.providers = {
             "openai": OpenAIProvider(),
@@ -79,35 +85,6 @@ class ModelService:
             "openrouter_youth": OpenRouterProvider(task_id=67),
         }
         self.email_sender = os.getenv("MAIL_LOGIN")
-
-    @property
-    def session(self):
-        """Lazy-load boto3 session only when needed."""
-        if self._session is None:
-            self._session = boto3.Session(
-                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-                region_name=os.getenv("AWS_REGION"),
-            )
-            self._s3 = self._session.client(
-                "s3", config=boto3.session.Config(signature_version="s3v4")
-            )
-            self._s3_bucket = os.getenv("AWS_S3_BUCKET")
-        return self._session
-
-    @property
-    def s3(self):
-        """Lazy-load S3 client only when needed."""
-        if self._s3 is None:
-            _ = self.session
-        return self._s3
-
-    @property
-    def s3_bucket(self):
-        """Lazy-load S3 bucket name only when needed."""
-        if self._s3_bucket is None:
-            _ = self.session
-        return self._s3_bucket
 
     def get_model_in_the_loop(self, task_id: str) -> str:
         model_in_the_loop_info = self.model_repository.get_model_in_the_loop(task_id)
@@ -178,7 +155,7 @@ class ModelService:
             model_path = f"models/{task_code}/{user_id}-{file_name}"
             self.s3.put_object(
                 Body=file_to_upload.file,
-                Bucket=os.getenv("AWS_S3_BUCKET"),
+                Bucket=get_s3_bucket(),
                 Key=model_path,
                 ContentType=file_to_upload.content_type,
             )
@@ -526,7 +503,7 @@ class ModelService:
         model_id = str(model_id)
         final_file = f"./app/resources/predictions/{model_id}-{dataset_name}.jsonl.out"
         self.s3.download_file(
-            self.s3_bucket,
+            get_s3_bucket(),
             f"predictions/{task_code}/{model_id}/{dataset_name}.jsonl.out",
             final_file,
         )
@@ -564,7 +541,7 @@ class ModelService:
         model_path = f"predictions/{task_code}/{file_name}.jsonl"
         self.s3.put_object(
             Body=predictions.file,
-            Bucket=os.getenv("AWS_S3_BUCKET"),
+            Bucket=get_s3_bucket(),
             Key=model_path,
             ContentType=predictions.content_type,
         )

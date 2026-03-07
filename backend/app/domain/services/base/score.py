@@ -6,12 +6,12 @@ import json
 import math
 import os
 
-import boto3
 import numpy as np
 import pandas as pd
 import yaml
 from fastapi import HTTPException, status
 
+from app.domain.helpers.aws_helpers import AWSSessionMixin
 from app.domain.helpers.email import EmailHelper
 from app.domain.services.base.dataset import DatasetService
 from app.domain.services.builder_and_evaluation.eval_utils.metrics_dicts import (
@@ -25,8 +25,9 @@ from app.infrastructure.repositories.task import TaskRepository
 from app.infrastructure.repositories.user import UserRepository
 
 
-class ScoreService:
+class ScoreService(AWSSessionMixin):
     def __init__(self):
+        super().__init__()
         self.score_repository = ScoreRepository()
         self.task_repository = TaskRepository()
         self.dataset_repository = DatasetRepository()
@@ -34,30 +35,8 @@ class ScoreService:
         self.round_repository = RoundRepository()
         self.model_repository = ModelRepository()
         self.user_repository = UserRepository()
-        self._session = None
-        self._s3 = None
         self.email_sender = os.getenv("MAIL_LOGIN")
         self.email_helper = EmailHelper()
-
-    @property
-    def session(self):
-        """Lazy-load boto3 session only when needed."""
-        if self._session is None:
-            self._session = boto3.Session(
-                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-                region_name=os.getenv("AWS_REGION"),
-            )
-            self._s3 = self._session.client("s3")
-        return self._session
-
-    @property
-    def s3(self):
-        """Lazy-load S3 client only when needed."""
-        if self._s3 is None:
-            # Access session property to initialize both
-            _ = self.session
-        return self._s3
 
     def get_scores_by_dataset_and_model_id(
         self,

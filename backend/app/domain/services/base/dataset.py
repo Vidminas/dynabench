@@ -12,7 +12,7 @@ import jsonlines
 from fastapi import File
 
 from app.domain.auth.authentication import LoginService
-from app.domain.helpers.s3_helpers import S3Helpers
+from app.domain.helpers.aws_helpers import AWSSessionMixin, get_s3_bucket
 from app.domain.schemas.base.dataset import UpdateDatasetInfo
 from app.infrastructure.models.models import AccessTypeEnum, LogAccessTypeEnum
 from app.infrastructure.repositories.dataset import DatasetRepository
@@ -20,19 +20,12 @@ from app.infrastructure.repositories.score import ScoreRepository
 from app.infrastructure.repositories.task import TaskRepository
 
 
-class DatasetService:
+class DatasetService(AWSSessionMixin):
     def __init__(self):
+        super().__init__()
         self.dataset_repository = DatasetRepository()
         self.score_repository = ScoreRepository()
         self.task_repository = TaskRepository()
-        self._s3_helpers = None
-
-    @property
-    def s3_helpers(self):
-        """Lazy-load S3Helpers only when needed."""
-        if self._s3_helpers is None:
-            self._s3_helpers = S3Helpers()
-        return self._s3_helpers
 
     def get_dataset_name_by_id(self, dataset_id: int):
         return self.dataset_repository.get_dataset_name_by_id(dataset_id)
@@ -68,8 +61,10 @@ class DatasetService:
         self.create_dataset_in_db(task_id, dataset_name, "hidden")
         # Get the JSONL data as a string
         jsonl_contents = jsonl_file.getvalue()
-        self.s3_helpers.upload_file_to_s3(
-            jsonl_contents.encode("utf-8"), f"datasets/{task_code}/{dataset_name}.jsonl"
+        self.s3.put_object(
+            Body=jsonl_contents.encode("utf-8"),
+            Bucket=get_s3_bucket(),
+            Key=f"datasets/{task_code}/{dataset_name}.jsonl",
         )
         return "Dataset uploaded successfully"
 

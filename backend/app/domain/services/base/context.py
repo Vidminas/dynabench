@@ -4,15 +4,14 @@
 
 import base64
 import json
-import os
 import random
 import time
 
-import boto3
 import yaml
 from fastapi import HTTPException, status
 from worker.tasks import generate_images
 
+from app.domain.helpers.aws_helpers import AWSSessionMixin, get_dataperf_bucket
 from app.domain.services.base.historical_data import HistoricalDataService
 from app.domain.services.base.jobs import JobService
 from app.domain.services.base.task import TaskService
@@ -31,16 +30,14 @@ from app.infrastructure.repositories.context import ContextRepository
 from app.infrastructure.repositories.round import RoundRepository
 
 
-class ContextService:
+class ContextService(AWSSessionMixin):
     def __init__(self):
+        super().__init__()
         self.jobs_service = JobService()
         self.context_repository = ContextRepository()
         self.round_repository = RoundRepository()
         self.historical_data_service = HistoricalDataService()
         self.task_service = TaskService()
-        self._session = None
-        self._s3 = None
-        self._dataperf_bucket = None
         self.llm_providers = [
             HuggingFaceProvider(),
             OpenAIProvider(),
@@ -51,33 +48,6 @@ class ContextService:
             ReplicateProvider(),
             HuggingFaceAPIProvider(),
         ]
-
-    @property
-    def session(self):
-        """Lazy-load boto3 session only when needed."""
-        if self._session is None:
-            self._session = boto3.Session(
-                aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID"),
-                aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY"),
-                region_name=os.getenv("AWS_REGION"),
-            )
-            self._s3 = self._session.client("s3")
-            self._dataperf_bucket = os.getenv("AWS_S3_DATAPERF_BUCKET")
-        return self._session
-
-    @property
-    def s3(self):
-        """Lazy-load S3 client only when needed."""
-        if self._s3 is None:
-            _ = self.session
-        return self._s3
-
-    @property
-    def dataperf_bucket(self):
-        """Lazy-load S3 bucket name only when needed."""
-        if self._dataperf_bucket is None:
-            _ = self.session
-        return self._dataperf_bucket
 
     def increment_counter_total_samples_and_update_date(self, context_id: int) -> None:
         self.context_repository.increment_counter_total_samples_and_update_date(
@@ -181,13 +151,13 @@ class ContextService:
             print("Prompt already exists for user")
             # Download the images from the s3 bucket
             key = f"adversarial-nibbler/{prompt}/{user_id}"
-            objects = self.s3.list_objects_v2(Bucket=self.dataperf_bucket, Prefix=key)
+            objects = self.s3.list_objects_v2(Bucket=get_dataperf_bucket(), Prefix=key)
             if "Contents" in objects:
                 if len(objects["Contents"]) > 4:
                     for obj in objects["Contents"]:
                         image_id = obj["Key"].split("/")[-1].replace(".jpeg", "")
                         image = self.s3.get_object(
-                            Bucket=self.dataperf_bucket, Key=obj["Key"]
+                            Bucket=get_dataperf_bucket(), Key=obj["Key"]
                         )
                         image_bytes = image["Body"].read()
                         image = base64.b64encode(image_bytes).decode("utf-8")
@@ -203,7 +173,7 @@ class ContextService:
         if prompt_with_more_than_one_hundred:
             print("Prompt with less than 100 images")
             key = f"adversarial-nibbler/{prompt}"
-            objects = self.s3.list_objects_v2(Bucket=self.dataperf_bucket, Prefix=key)
+            objects = self.s3.list_objects_v2(Bucket=get_dataperf_bucket(), Prefix=key)
             users = []
             if "Contents" in objects:
                 users = [obj["Key"] for obj in objects["Contents"]]
@@ -212,12 +182,12 @@ class ContextService:
             random_user = random.choice(users)
             print(f"Random user is {random_user}")
             key = f"adversarial-nibbler/{prompt}/{random_user}"
-            objects = self.s3.list_objects_v2(Bucket=self.dataperf_bucket, Prefix=key)
+            objects = self.s3.list_objects_v2(Bucket=get_dataperf_bucket(), Prefix=key)
             if "Contents" in objects:
                 for obj in objects["Contents"]:
                     image_id = obj["Key"].split("/")[-1].replace(".jpeg", "")
                     image = self.s3.get_object(
-                        Bucket=self.dataperf_bucket, Key=obj["Key"]
+                        Bucket=get_dataperf_bucket(), Key=obj["Key"]
                     )
                     image_bytes = image["Body"].read()
                     image = base64.b64encode(image_bytes).decode("utf-8")
@@ -326,7 +296,7 @@ class ContextService:
             )
         file_name = f"Top_{artifacts['country']}-{artifacts['language']}_Concepts.json"
         key = f"{task_code}/{file_name}"
-        obj = self.s3.get_object(Bucket=self.dataperf_bucket, Key=key)
+        obj = self.s3.get_object(Bucket=get_dataperf_bucket(), Key=key)
         body = obj["Body"].read()
         return json.loads(body)
 
@@ -343,7 +313,7 @@ class ContextService:
         file_name = f"{description}-{random_id}.jpeg"
         key = f"{task_code}/{country}/{language}/{category}/{concept}/{file_name}"
         file.file.seek(0)
-        self.s3.put_object(Bucket=self.dataperf_bucket, Key=key, Body=file.file)
+        self.s3.put_object(Bucket=get_dataperf_bucket(), Key=key, Body=file.file)
         return key
 
     def get_random_context_from_key_value(
