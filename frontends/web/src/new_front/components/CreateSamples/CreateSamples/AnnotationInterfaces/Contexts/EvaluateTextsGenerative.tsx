@@ -52,19 +52,17 @@ const EvaluateTextsGenerative: FC<
   const [showReasonModal, setShowReasonModal] = useState(false);
   const [badReason, setBadReason] = useState("");
   const [currentGenerationId, setCurrentGenerationId] = useState<string | null>(
-    null
+    null,
   );
   const [currentSelection, setCurrentSelection] = useState<string | null>(null);
   const [artifactsInput, setArtifactsInput] = useState<any>(
-    generative_context.artifacts
+    generative_context.artifacts,
   );
-  const [prompt, setPrompt] = useState(
-    "Enter text here. Do not copy and paste"
-  );
+  const [prompt, setPrompt] = useState("");
   const { post, response } = useFetch();
   const { user } = useContext(UserContext);
   const { metadataExample, modelInputs, updateModelInputs } = useContext(
-    CreateInterfaceContext
+    CreateInterfaceContext,
   );
   const neccessaryFields = ["original_prompt", "category"];
   const { t } = useTranslation();
@@ -87,7 +85,7 @@ const EvaluateTextsGenerative: FC<
         task_id: taskId,
         user_id: user.id,
         round_id: realRoundId,
-      }
+      },
     );
     if (response.ok) {
       if (redirectUrl) {
@@ -121,12 +119,13 @@ const EvaluateTextsGenerative: FC<
       if (response.ok) {
         const noAnswers = await checkNotAnswers(generatedTexts);
         if (noAnswers) {
-          Swal.fire({
+          await Swal.fire({
             title: "The models could not generate any answer at this moment.",
             text: "Please try again",
             icon: "error",
           });
-          window.location.reload();
+          setIsCreatingTexts(false);
+          return;
         }
         setTexts(
           generatedTexts.map((text: any, index: number) => ({
@@ -134,7 +133,7 @@ const EvaluateTextsGenerative: FC<
             score: 50,
             generationId: generationId,
             originalPosition: index + 1,
-          }))
+          })),
         );
         updateModelInputs({
           [field_names_for_the_model.generated_answers ?? "generated_answers"]:
@@ -197,10 +196,10 @@ const EvaluateTextsGenerative: FC<
   const checkNotAnswers = async (generatedTexts: any) => {
     // check if in some of the texts the provider name is None, in that case return True
     const notAnswers = generatedTexts.every(
-      (text: any) => text.provider === "None"
+      (text: any) => text.provider === "None",
     );
     const allTheAnswersAreEmpty = generatedTexts.every(
-      (text: any) => text.text === "\n"
+      (text: any) => text.text === "\n",
     );
     return notAnswers || allTheAnswersAreEmpty;
   };
@@ -208,7 +207,7 @@ const EvaluateTextsGenerative: FC<
   const handleSaveText = (option: string | null = null) => {
     const reducedText = texts.reduce(
       (max: { score: number }, answer: { score: number }) =>
-        answer.score > max.score ? answer : max
+        answer.score > max.score ? answer : max,
     );
     if (!option) {
       updateModelInputs({
@@ -278,7 +277,7 @@ const EvaluateTextsGenerative: FC<
           options[text.id] = `Option #${text.id + 1}`;
           return options;
         },
-        {}
+        {},
       );
       const result = await Swal.fire({
         title: "Select an option to continue",
@@ -384,13 +383,13 @@ const EvaluateTextsGenerative: FC<
         texts.map((text: any) => ({
           ...text,
           score: 50,
-        }))
+        })),
       );
 
       if (currentGenerationId) {
         const existingReasons = modelInputs.all_bad_reasons || [];
         const filteredReasons = existingReasons.filter(
-          (reason: any) => reason.generation_id !== currentGenerationId
+          (reason: any) => reason.generation_id !== currentGenerationId,
         );
         updateModelInputs({
           all_bad_reasons:
@@ -402,14 +401,14 @@ const EvaluateTextsGenerative: FC<
         texts.map((text: any) => ({
           ...text,
           score: 0,
-        }))
+        })),
       );
       setShowReasonModal(true);
     } else {
       if (currentGenerationId) {
         const existingReasons = modelInputs.all_bad_reasons || [];
         const filteredReasons = existingReasons.filter(
-          (reason: any) => reason.generation_id !== currentGenerationId
+          (reason: any) => reason.generation_id !== currentGenerationId,
         );
         updateModelInputs({
           all_bad_reasons:
@@ -424,7 +423,7 @@ const EvaluateTextsGenerative: FC<
       texts.map((text: any) => ({
         ...text,
         score: 0,
-      }))
+      })),
     );
     const existingReasons = modelInputs.all_bad_reasons || [];
 
@@ -493,7 +492,8 @@ const EvaluateTextsGenerative: FC<
                           <BasicInput
                             onChange={handlePromptChange}
                             onEnter={generateTexts}
-                            placeholder={prompt}
+                            placeholder="Enter text here. Do not copy and paste"
+                            value={prompt}
                             disabled={disabledInput}
                           />
                         </AnnotationInstruction>

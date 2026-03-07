@@ -36,7 +36,7 @@ const ValidationButtonActions: FC<ValidationButtonActionsProps> = ({
       round_id: roundId,
     });
     if (response.ok) {
-      Swal.fire({
+      await Swal.fire({
         icon: "success",
         title: "Example validated!",
         showConfirmButton: false,

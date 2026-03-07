@@ -3,6 +3,7 @@ import { Collapse, FormControl } from "react-bootstrap";
 
 type BasicInputProps = {
   placeholder: string | undefined;
+  value?: string;
   open?: boolean;
   disabled?: boolean;
   required?: boolean;
@@ -12,6 +13,7 @@ type BasicInputProps = {
 
 const BasicInput: FC<BasicInputProps> = ({
   placeholder,
+  value,
   open = true,
   disabled = false,
   required = true,
@@ -23,6 +25,7 @@ const BasicInput: FC<BasicInputProps> = ({
       <FormControl
         className="p3 h-10 rounded-1 thick-border bg-[#f0f2f5]"
         placeholder={placeholder}
+        value={value}
         onChange={onChange}
         onKeyPress={(e: React.KeyboardEvent<HTMLInputElement>) => {
           if (e.key === "Enter") {

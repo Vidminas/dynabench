@@ -83,7 +83,7 @@ const AnnotationButtonActions: FC<Props> = ({
           finaModelInputs,
         );
         if (response.ok) {
-          Swal.fire({
+          await Swal.fire({
             icon: "success",
             title: "Success",
             text: "Your example has been saved",
@@ -94,6 +94,13 @@ const AnnotationButtonActions: FC<Props> = ({
           if (modelOutput.input === "") {
             window.location.reload();
           }
+        } else {
+          Swal.fire({
+            icon: "error",
+            title: "Oops...",
+            text: "Something went wrong! Please contact the task owner.",
+            confirmButtonColor: "#2088ef",
+          });
         }
       } else {
         const modelOutput = await post(
