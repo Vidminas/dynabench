@@ -572,10 +572,14 @@ CREATE TABLE `yoyo_lock` (
 --
 
 -- Users
+-- Seeded example user credentials:
+--   username: user1
+--   email: user1@example.com
+--   plaintext password: dynabench
 
 INSERT INTO `users` (`id`, `username`, `email`, `password`, `realname`, `affiliation`, `examples_verified_correct`, `examples_submitted`, `examples_verified`, `avatar_url`, `models_submitted`, `unseen_notifications`, `streak_days`, `streak_examples`, `admin`, `total_fooled`, `total_verified_fooled`, `total_retracted`, `api_token`, `metadata_json`, `total_verified_not_correct_fooled`)
 VALUES
-(1, 'user1', 'user1@example.com', 'password1', 'John Doe', 'Company A', 10, 20, 15, 'https://example.com/avatar1.jpg', 5, 2, 30, 50, 0, 8, 6, 2, 'token1', '{"key1": "value1"}', 3);
+(1, 'user1', 'user1@example.com', 'scrypt:32768:8:1$pozjjVHIyjb0EVCK$705a90b457f9b8443b82c700216d089ad37015cacad5e5c9bf4f486bc9f72244c3c4e1107d1bdba30d3d007a13b0dbcc459c6b872482565d5938588eb9d13625', 'John Doe', 'Company A', 10, 20, 15, 'https://example.com/avatar1.jpg', 5, 2, 30, 50, 0, 8, 6, 2, 'token1', '{"key1": "value1"}', 3);
 
 -- Challenges_type
 

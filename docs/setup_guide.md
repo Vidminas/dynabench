@@ -84,6 +84,17 @@ Wait for MySQL to be ready (watch the logs for "ready for connections"), then in
 docker exec -i dynabench-mysql mysql -u dynabench -pdynabench dynabench < backend/resources/dbs/db.sql
 ```
 
+Importing `db.sql` creates one user account:
+- Username: `user1`
+- Email: `user1@example.com`
+- Password: `dynabench`
+
+Optional: import all community seed data after the base schema/data:
+
+```bash
+cat backend/resources/dbs/seed_communities_users.sql backend/resources/dbs/seed_communities_tasks.sql backend/resources/dbs/seed_communities_rounds.sql backend/resources/dbs/seed_communities_contexts.sql backend/resources/dbs/seed_communities_datasets.sql backend/resources/dbs/seed_communities_categories.sql backend/resources/dbs/seed_communities_challenges_types.sql | docker exec -i dynabench-mysql mysql -u dynabench -pdynabench dynabench
+```
+
 **5. Create S3 buckets** (first time only, LocalStack only):
 
 ```bash
@@ -183,8 +194,18 @@ docker ps
 ### 2) Seed the database (one-time)
 
 ```bash
-docker exec -i dynabench-mysql mysql -u dynabench -pdynabench dynabench \
-  < backend/resources/dbs/db.sql
+docker exec -i dynabench-mysql mysql -u dynabench -pdynabench dynabench < backend/resources/dbs/db.sql
+```
+
+Importing `db.sql` creates one seeded user account:
+- Username: `user1`
+- Email: `user1@example.com`
+- Password: `dynabench`
+
+Optional: import all community seed data right after the base schema/data:
+
+```bash
+cat backend/resources/dbs/seed_communities_users.sql backend/resources/dbs/seed_communities_tasks.sql backend/resources/dbs/seed_communities_rounds.sql backend/resources/dbs/seed_communities_contexts.sql backend/resources/dbs/seed_communities_datasets.sql backend/resources/dbs/seed_communities_categories.sql backend/resources/dbs/seed_communities_challenges_types.sql | docker exec -i dynabench-mysql mysql -u dynabench -pdynabench dynabench
 ```
 
 ### 3) Create `.env` files
