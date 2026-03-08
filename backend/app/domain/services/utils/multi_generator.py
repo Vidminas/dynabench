@@ -23,6 +23,7 @@ from app.domain.services.utils.llm import (
     GoogleProvider,
     HuggingFaceAPIProvider,
     HuggingFaceProvider,
+    OllamaProvider,
     OpenAIProvider,
     OpenRouterProvider,
     ReplicateProvider,
@@ -46,6 +47,7 @@ class LLMGenerator:
             "huggingface_api": HuggingFaceAPIProvider(),
             "openrouter": OpenRouterProvider(),
             "openrouter_youth": OpenRouterProvider(task_id=67),
+            "ollama": OllamaProvider(),
         }
 
     async def generate_one_text(

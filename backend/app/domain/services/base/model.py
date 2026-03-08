@@ -38,6 +38,7 @@ from app.domain.services.utils.llm import (
     GoogleProvider,
     HuggingFaceAPIProvider,
     HuggingFaceProvider,
+    OllamaProvider,
     OpenAIProvider,
     OpenRouterProvider,
     ReplicateProvider,
@@ -83,6 +84,7 @@ class ModelService(AWSSessionMixin):
             "coherehm": CohereProvider(task_id=56),
             "anthropic_youth": AnthropicProvider(task_id=67),
             "openrouter_youth": OpenRouterProvider(task_id=67),
+            "ollama": OllamaProvider(),
         }
         self.email_sender = os.getenv("MAIL_LOGIN")
 

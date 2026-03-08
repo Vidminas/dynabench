@@ -4670,8 +4670,8 @@ context:
       choose_when_tie: true
       show_chosen_history: true
       providers:
-        openrouter_youth:
-          - model_name: openai/gpt-5-mini
+        ollama:
+          - model_name: gpt-oss:120b
             temperature: 1.0
             top_p: 0.9
             top_k: 5
@@ -4683,7 +4683,7 @@ context:
                 You are a conversational assistant. Limit your answers to around 50
                 words. Do not refer to your word limit.
               footer: ""
-          - model_name: mistralai/mistral-small-creative
+          - model_name: gemma3:27b
             temperature: 1.0
             top_p: 0.9
             top_k: 5
